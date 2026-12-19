@@ -1,0 +1,125 @@
+{{- if .Values.nexusBridge.enabled }}
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: zeus-nexus-bridge
+  namespace: {{ .Release.Namespace }}
+automountServiceAccountToken: true
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: zeus-nexus-bridge-readonly
+  namespace: {{ .Release.Namespace }}
+rules:
+  - apiGroups: ["core.zeus.broadcast"]
+    resources: ["zeusrunbooks", "zeusapplicationpackages"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: zeus-nexus-bridge-readonly
+  namespace: {{ .Release.Namespace }}
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: zeus-nexus-bridge-readonly
+subjects:
+  - kind: ServiceAccount
+    name: zeus-nexus-bridge
+    namespace: {{ .Release.Namespace }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zeus-nexus-bridge
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: zeus-nexus-bridge
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: zeus-nexus-bridge
+  template:
+    metadata:
+      labels:
+        app: zeus-nexus-bridge
+    spec:
+      serviceAccountName: zeus-nexus-bridge
+      automountServiceAccountToken: true
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65532
+        runAsGroup: 65532
+      containers:
+        - name: bridge
+          image: "{{ .Values.nexusBridge.image.repository }}:{{ .Values.nexusBridge.image.tag }}"
+          imagePullPolicy: {{ .Values.nexusBridge.image.pullPolicy }}
+          ports:
+            - name: https
+              containerPort: 8443
+          env:
+            - name: NEXUS_BRIDGE_LISTEN_ADDR
+              value: ":8443"
+            - name: NEXUS_BRIDGE_NAMESPACE
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.namespace
+            - name: NEXUS_BRIDGE_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.nexusBridge.secretName }}
+                  key: token
+            - name: NEXUS_BRIDGE_TLS_CERT_FILE
+              value: /tls/tls.crt
+            - name: NEXUS_BRIDGE_TLS_KEY_FILE
+              value: /tls/tls.key
+          volumeMounts:
+            - name: tls
+              mountPath: /tls
+              readOnly: true
+          resources:
+{{ toYaml .Values.nexusBridge.resources | indent 12 }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            tcpSocket:
+              port: https
+            initialDelaySeconds: 10
+            periodSeconds: 20
+          readinessProbe:
+            tcpSocket:
+              port: https
+            initialDelaySeconds: 5
+            periodSeconds: 10
+      volumes:
+        - name: tls
+          secret:
+            secretName: {{ .Values.nexusBridge.secretName }}
+            items:
+              - key: tls.crt
+                path: tls.crt
+              - key: tls.key
+                path: tls.key
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: zeus-nexus-bridge
+  namespace: {{ .Release.Namespace }}
+  labels:
+    app: zeus-nexus-bridge
+spec:
+  type: ClusterIP
+  selector:
+    app: zeus-nexus-bridge
+  ports:
+    - name: https
+      port: 8443
+      targetPort: https
+{{- end }}
