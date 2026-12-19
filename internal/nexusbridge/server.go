@@ -44,11 +44,26 @@ func (h *Handler) authenticate(next http.Handler) http.Handler {
 	})
 }
 
-func (h *Handler) health(w http.ResponseWriter, _ *http.Request) {
+func (h *Handler) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), 3*time.Second)
+	defer cancel()
+
+	var list zeusv1.ZeusRunbookList
+	if err := h.client.List(ctx, &list, client.InNamespace(h.namespace)); err != nil {
+		writeJSON(w, http.StatusServiceUnavailable, map[string]any{
+			"service": "zeus-nexus-readonly-bridge",
+			"status": "degraded",
+			"namespace": h.namespace,
+			"readOnly": true,
+			"message": "Kubernetes API read check failed",
+		})
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"service": "zeus-nexus-readonly-bridge",
-		"status": "ok",
+		"status": "ready",
 		"namespace": h.namespace,
+		"runbooksVisible": len(list.Items),
 		"readOnly": true,
 		"observedAt": time.Now().UTC(),
 	})
