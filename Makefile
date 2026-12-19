@@ -50,6 +50,7 @@ conversion-test: manifests envtest
 build: manifests generate fmt vet
 	go build -o bin/manager cmd/manager/main.go
 	go build -o bin/zeus-nap-validate cmd/zeus-nap-validate/main.go
+	go build -o bin/zeus-nexus-bridge ./cmd/nexus-bridge
 
 .PHONY: run
 run: manifests generate fmt vet
