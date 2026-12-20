@@ -1,0 +1,83 @@
+syntax = "proto3";
+
+package nexus.zeus.v1;
+
+option go_package = "github.com/zeus-broadcast/zeus-kernel/api/contracts/nexuszeusv1;nexuszeusv1";
+
+import "google/protobuf/timestamp.proto";
+
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_ACCEPTED = 1;
+  OPERATION_STATE_RECONCILING = 2;
+  OPERATION_STATE_LIVE = 3;
+  OPERATION_STATE_DEGRADED = 4;
+  OPERATION_STATE_FAILED = 5;
+  OPERATION_STATE_ROLLED_BACK = 6;
+  OPERATION_STATE_UNAVAILABLE = 7;
+}
+
+message RequestContext {
+  string request_id = 1;
+  string correlation_id = 2;
+  string idempotency_key = 3;
+  string actor = 4;
+  string mapped_role = 5;
+  google.protobuf.Timestamp issued_at = 6;
+}
+
+message Endpoint {
+  string id = 1;
+  string node_id = 2;
+  string label = 3;
+  string transport = 4;
+  bool is_sender = 5;
+  string active_source_id = 6;
+  string tally = 7;
+  string health = 8;
+  google.protobuf.Timestamp observed_at = 9;
+}
+
+message Capability {
+  string transport = 1;
+  string driver = 2;
+  bool available = 3;
+  string version = 4;
+  repeated string features = 5;
+}
+
+message Route {
+  string destination_id = 1;
+  string source_id = 2;
+}
+
+message SalvoRequest {
+  RequestContext context = 1;
+  string salvo_id = 2;
+  repeated Route routes = 3;
+  bool atomic_rollback = 4;
+}
+
+message OperationResult {
+  string operation_id = 1;
+  string correlation_id = 2;
+  OperationState state = 3;
+  string message = 4;
+  int64 measured_latency_us = 5;
+  google.protobuf.Timestamp updated_at = 6;
+}
+
+message EndpointList {
+  repeated Endpoint endpoints = 1;
+}
+
+message CapabilityList {
+  repeated Capability capabilities = 1;
+}
+
+service NexusZeusBridge {
+  rpc ListEndpoints(RequestContext) returns (EndpointList);
+  rpc ListCapabilities(RequestContext) returns (CapabilityList);
+  rpc ApplySalvo(SalvoRequest) returns (OperationResult);
+  rpc GetOperation(RequestContext) returns (OperationResult);
+}

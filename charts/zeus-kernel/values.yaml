@@ -139,3 +139,20 @@ schedulerProbe:
       memory: 256Mi
   sites: ""
   probeInterval: "30s"
+
+# Separate NEXUS read-only bridge. Disabled by default. Requires a pre-created
+# Secret containing a >=32 character bearer token and a TLS keypair.
+nexusBridge:
+  enabled: false
+  image:
+    repository: ghcr.io/zeus-broadcast/zeus-nexus-bridge
+    tag: "0.1.0"
+    pullPolicy: IfNotPresent
+  secretName: zeus-nexus-bridge
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 256Mi
